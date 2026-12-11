@@ -22,6 +22,106 @@ int is_transpose(int M, int N, int A[N][M], int B[M][N]);
 char transpose_submit_desc[] = "Transpose submission";
 void transpose_submit(int M, int N, int A[N][M], int B[M][N])
 {
+   
+    int i, j, k, i0, j0;
+    int t0, t1, t2, t3, t4, t5, t6, t7;
+
+    if (M == 32 && N == 32) {
+        for (i0 = 0; i0 < 32; i0 += 8) {
+            for (j0 = 0; j0 < 32; j0 += 8) {
+                for (i = i0; i < i0 + 8; i++) {
+                    t0 = A[i][j0 + 0];
+                    t1 = A[i][j0 + 1];
+                    t2 = A[i][j0 + 2];
+                    t3 = A[i][j0 + 3];
+                    t4 = A[i][j0 + 4];
+                    t5 = A[i][j0 + 5];
+                    t6 = A[i][j0 + 6];
+                    t7 = A[i][j0 + 7];
+                    B[j0 + 0][i] = t0;
+                    B[j0 + 1][i] = t1;
+                    B[j0 + 2][i] = t2;
+                    B[j0 + 3][i] = t3;
+                    B[j0 + 4][i] = t4;
+                    B[j0 + 5][i] = t5;
+                    B[j0 + 6][i] = t6;
+                    B[j0 + 7][i] = t7;
+                }
+            }
+        }
+    } 
+    else if (M == 64 && N == 64) {
+        for (i = 0; i < 64; i += 8) {
+            for (j = 0; j < 64; j += 8) {
+                // 1. 先把 A 的左上角转置到 B 的左上角，并把 A 的右上角暂存到 B 的右上角
+                for (k = i; k < i + 4; k++) {
+                    t0 = A[k][j];
+                    t1 = A[k][j + 1];
+                    t2 = A[k][j + 2];
+                    t3 = A[k][j + 3];
+                    t4 = A[k][j + 4];
+                    t5 = A[k][j + 5];
+                    t6 = A[k][j + 6];
+                    t7 = A[k][j + 7];
+
+                    B[j][k] = t0;
+                    B[j + 1][k] = t1;
+                    B[j + 2][k] = t2;
+                    B[j + 3][k] = t3;
+
+                    B[j][k + 4] = t4;
+                    B[j + 1][k + 4] = t5;
+                    B[j + 2][k + 4] = t6;
+                    B[j + 3][k + 4] = t7;
+                }
+                // 2. 处理左下角，并利用 t4-t7 将刚才暂存的数据换下来
+                for (k = j; k < j + 4; k++) {
+                    t0 = A[i + 4][k];
+                    t1 = A[i + 5][k];
+                    t2 = A[i + 6][k];
+                    t3 = A[i + 7][k];
+
+                    t4 = B[k][i + 4];
+                    t5 = B[k][i + 5];
+                    t6 = B[k][i + 6];
+                    t7 = B[k][i + 7];
+
+                    B[k][i + 4] = t0;
+                    B[k][i + 5] = t1;
+                    B[k][i + 6] = t2;
+                    B[k][i + 7] = t3;
+
+                    B[k + 4][i] = t4;
+                    B[k + 4][i + 1] = t5;
+                    B[k + 4][i + 2] = t6;
+                    B[k + 4][i + 3] = t7;
+                }
+                // 3. 处理 A 的右下角
+                for (k = i + 4; k < i + 8; k++) {
+                    t0 = A[k][j + 4];
+                    t1 = A[k][j + 5];
+                    t2 = A[k][j + 6];
+                    t3 = A[k][j + 7];
+
+                    B[j + 4][k] = t0;
+                    B[j + 5][k] = t1;
+                    B[j + 6][k] = t2;
+                    B[j + 7][k] = t3;
+                }
+            }
+        }
+    } 
+    else {
+        for (i0 = 0; i0 < N; i0 += 16) {
+            for (j0 = 0; j0 < M; j0 += 16) {
+                for (i = i0; i < i0 + 16 && i < N; i++) {
+                    for (j = j0; j < j0 + 16 && j < M; j++) {
+                        B[j][i] = A[i][j];
+                    }
+                }
+            }
+        }
+    }
 }
 
 /*
