@@ -22,6 +22,60 @@ int is_mul(int M, int N, int A[N][M], int B[M][N], int C[N][N]);
 char mul_submit_desc[] = "Multiply submission";
 void mul_submit(int M, int N, int A[N][M], int B[M][N], int C[N][N])
 {
+   int i, j, k, i0, j0, k0;
+    int tmp;
+    int c0, c1, c2, c3, c4, c5, c6, c7;
+
+    // 第一层分块：i0 和 j0 保证 C 的局部性
+    for (i0 = 0; i0 < N; i0 += 8) {
+        for (j0 = 0; j0 < N; j0 += 8) {
+            
+            // 1. 先把 C 的 8x8 块清零
+            for (i = i0; i < i0 + 8; i++) {
+                for (j = j0; j < j0 + 8; j++) {
+                    C[i][j] = 0;
+                }
+            }
+            
+            // 2. 第三层分块：k0
+            for (k0 = 0; k0 < M; k0 += 8) {
+                for (i = i0; i < i0 + 8; i++) {
+                    // 把 C 的一行 8 个元素读入寄存器变量，避免在 k 循环中反复读写 C
+                    c0 = C[i][j0 + 0];
+                    c1 = C[i][j0 + 1];
+                    c2 = C[i][j0 + 2];
+                    c3 = C[i][j0 + 3];
+                    c4 = C[i][j0 + 4];
+                    c5 = C[i][j0 + 5];
+                    c6 = C[i][j0 + 6];
+                    c7 = C[i][j0 + 7];
+                    
+                    // 计算累加
+                    for (k = k0; k < k0 + 8; k++) {
+                        tmp = A[i][k];  // A 连续读
+                        c0 += tmp * B[k][j0 + 0]; // B 连续读
+                        c1 += tmp * B[k][j0 + 1];
+                        c2 += tmp * B[k][j0 + 2];
+                        c3 += tmp * B[k][j0 + 3];
+                        c4 += tmp * B[k][j0 + 4];
+                        c5 += tmp * B[k][j0 + 5];
+                        c6 += tmp * B[k][j0 + 6];
+                        c7 += tmp * B[k][j0 + 7];
+                    }
+                    
+                    // 把这 8 个累加结果一次性写回 C
+                    C[i][j0 + 0] = c0;
+                    C[i][j0 + 1] = c1;
+                    C[i][j0 + 2] = c2;
+                    C[i][j0 + 3] = c3;
+                    C[i][j0 + 4] = c4;
+                    C[i][j0 + 5] = c5;
+                    C[i][j0 + 6] = c6;
+                    C[i][j0 + 7] = c7;
+                }
+            }
+        }
+    }
 }
 
 /*
